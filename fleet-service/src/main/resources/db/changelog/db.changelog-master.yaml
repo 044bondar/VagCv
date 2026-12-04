@@ -17,3 +17,5 @@ databaseChangeLog:
       file: db/changelog/changes/008-spring-batch-schema.yaml
   - include:
       file: db/changelog/changes/009-vehicle-versioning-trigger.yaml
+  - include:
+      file: db/changelog/changes/010-reporting.yaml

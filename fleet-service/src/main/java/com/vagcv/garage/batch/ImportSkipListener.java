@@ -16,6 +16,7 @@ public class ImportSkipListener implements SkipListener<VehicleCsvRow, Vehicle> 
     @Override
     public void onSkipInRead(Throwable t) {
         if (t instanceof FlatFileParseException e) {
+            // Reader обгортає нашу помилку в "Parsing error at line..., resource=[повний шлях]"; причина - у cause.
             String reason = e.getCause() != null ? e.getCause().getMessage() : e.getMessage();
             log.warn("IMPORT SKIP row={} stage=read reason=\"{}\" input=\"{}\"", e.getLineNumber(), reason, e.getInput());
         } else {

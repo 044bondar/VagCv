@@ -7,6 +7,8 @@ import com.vagcv.garage.exception.NotFoundException;
 import com.vagcv.garage.exception.RemoteNotFoundException;
 import com.vagcv.garage.exception.RemoteUnavailableException;
 import com.vagcv.garage.idempotency.IdempotencyException;
+import com.vagcv.garage.reporting.ReportRenderException;
+import com.vagcv.garage.reporting.ReportTooLargeException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
@@ -57,6 +59,23 @@ public class ApiExceptionHandler {
     @ExceptionHandler(InvalidImportFileException.class)
     ProblemDetail invalidImportFile(InvalidImportFileException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+
+    /** ЛР 12, п.5: забагато рядків для PDF - зрозуміла помилка, а не величезний файл. */
+    @ExceptionHandler(ReportTooLargeException.class)
+    ProblemDetail reportTooLarge(ReportTooLargeException ex) {
+        ProblemDetail p = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY,
+                "Report has " + ex.rows() + " rows, the limit is " + ex.limit() + ". Narrow the filter (?status=) or use the CSV export.");
+        p.setProperty("rows", ex.rows());
+        p.setProperty("limit", ex.limit());
+        return p;
+    }
+
+    /** ЛР 12, п.6: помилка шаблону/рендеру - клієнт отримує помилку, а не напівпорожній файл. Подробиці лише в лозі. */
+    @ExceptionHandler(ReportRenderException.class)
+    ProblemDetail reportRender(ReportRenderException ex) {
+        org.slf4j.LoggerFactory.getLogger(ApiExceptionHandler.class).error("Report rendering failed", ex);
+        return ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, "Document could not be generated");
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

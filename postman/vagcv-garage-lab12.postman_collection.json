@@ -1,0 +1,366 @@
+{
+  "info": {
+    "name": "VAG.CV Garage - Lab 12 (Reporting: FreeMarker + PDF)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Run folder 0 (tokens) first, then 12. For the 422 demo set garage.reporting.max-report-rows to 2 and restart. Restart demo: run 2, restart GarageApplication, run 3 - same sha256 and number, X-Document-Replayed=true."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "keycloakUrl",
+      "value": "http://localhost:8180"
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "mechanicToken",
+      "value": ""
+    },
+    {
+      "key": "invoiceSha",
+      "value": ""
+    },
+    {
+      "key": "invoiceNo",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Tokens (Keycloak)",
+      "item": [
+        {
+          "name": "Token: admin_user (ADMIN)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('token received', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('adminToken', pm.response.json().access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{keycloakUrl}}/realms/garage-realm/protocol/openid-connect/token",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password"
+                },
+                {
+                  "key": "client_id",
+                  "value": "garage-postman"
+                },
+                {
+                  "key": "username",
+                  "value": "admin_user"
+                },
+                {
+                  "key": "password",
+                  "value": "admin123"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Token: mechanic_user (MECHANIC)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('token received', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('mechanicToken', pm.response.json().access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{keycloakUrl}}/realms/garage-realm/protocol/openid-connect/token",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password"
+                },
+                {
+                  "key": "client_id",
+                  "value": "garage-postman"
+                },
+                {
+                  "key": "username",
+                  "value": "mechanic_user"
+                },
+                {
+                  "key": "password",
+                  "value": "mechanic123"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "12. Reporting",
+      "item": [
+        {
+          "name": "1. Картка авто (PDF)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/vehicles/1/card.pdf",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 + application/pdf\", () => {pm.response.to.have.status(200); pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf');});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Рахунок, 1-й виклик (201, генерація)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/vehicles/1/invoice",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "demo-invoice-1"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"201 + Replayed=false\", () => {pm.response.to.have.status(201); pm.expect(pm.response.headers.get('X-Document-Replayed')).to.eql('false');});",
+                  "pm.collectionVariables.set('invoiceSha', pm.response.headers.get('X-Document-Sha256')); pm.collectionVariables.set('invoiceNo', pm.response.headers.get('X-Invoice-Number'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. Рахунок, той самий ключ (200, replay, той самий sha256)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/vehicles/1/invoice",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "demo-invoice-1"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 + replayed + same hash/number\", () => {pm.response.to.have.status(200); pm.expect(pm.response.headers.get('X-Document-Replayed')).to.eql('true'); pm.expect(pm.response.headers.get('X-Document-Sha256')).to.eql(pm.collectionVariables.get('invoiceSha')); pm.expect(pm.response.headers.get('X-Invoice-Number')).to.eql(pm.collectionVariables.get('invoiceNo'));});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4. Рахунок без Idempotency-Key (400)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/vehicles/1/invoice",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"400\", () => {pm.response.to.have.status(400);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5. Рахунок для неіснуючого авто (404)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/vehicles/999999/invoice",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "x1"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"404\", () => {pm.response.to.have.status(404);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6. Адмін-звіт PDF (усі авто)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/admin/reports/vehicles.pdf",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 \\u0430\\u0431\\u043e 422 (\\u044f\\u043a\\u0449\\u043e \\u043f\\u043e\\u043d\\u0430\\u0434 \\u043b\\u0456\\u043c\\u0456\\u0442)\", () => {pm.expect([200,422]).to.include(pm.response.code);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7. Адмін-звіт PDF, status=READY_FOR_SALE",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/admin/reports/vehicles.pdf?status=READY_FOR_SALE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => {pm.response.to.have.status(200);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8. Адмін-звіт CSV (потік)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/admin/reports/vehicles.csv",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 + csv\", () => {pm.response.to.have.status(200); pm.expect(pm.response.headers.get('Content-Type')).to.include('text/csv');});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9. Звіт PDF від MECHANIC (403)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/admin/reports/vehicles.pdf",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{mechanicToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"403\", () => {pm.response.to.have.status(403);});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

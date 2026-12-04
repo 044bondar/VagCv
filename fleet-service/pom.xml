@@ -5,7 +5,7 @@
   <parent>
     <groupId>com.vagcv</groupId>
     <artifactId>vagcv-platform</artifactId>
-    <version>0.5.0</version>
+    <version>0.6.0</version>
     <relativePath>../pom.xml</relativePath>
   </parent>
   <artifactId>fleet-service</artifactId>
@@ -16,6 +16,8 @@
     <lombok-mapstruct-binding.version>0.2.0</lombok-mapstruct-binding.version>
     <resilience4j.version>2.2.0</resilience4j.version>
     <shedlock.version>5.16.0</shedlock.version>
+    <!-- ЛР 12: активний форк io.github.openhtmltopdf (старий com.openhtmltopdf зупинився на 1.0.10 у 2021 р.) -->
+    <openhtmltopdf.version>1.1.100</openhtmltopdf.version>
   </properties>
 
   <dependencies>
@@ -41,6 +43,12 @@
     <dependency><groupId>net.javacrumbs.shedlock</groupId><artifactId>shedlock-provider-jdbc-template</artifactId><version>${shedlock.version}</version></dependency>
     <dependency><groupId>org.liquibase</groupId><artifactId>liquibase-core</artifactId></dependency>
     <dependency><groupId>org.hibernate.orm</groupId><artifactId>hibernate-envers</artifactId></dependency>
+    <!-- ЛР 12: звіти. FreeMarker (версію веде Spring Boot BOM) + HTML -> PDF -->
+    <dependency><groupId>org.freemarker</groupId><artifactId>freemarker</artifactId></dependency>
+    <dependency>
+      <groupId>io.github.openhtmltopdf</groupId><artifactId>openhtmltopdf-pdfbox</artifactId><version>${openhtmltopdf.version}</version>
+      <exclusions><exclusion><groupId>commons-logging</groupId><artifactId>commons-logging</artifactId></exclusion></exclusions>
+    </dependency>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-batch</artifactId></dependency>
     <dependency><groupId>org.postgresql</groupId><artifactId>postgresql</artifactId><scope>runtime</scope></dependency>
     <dependency><groupId>org.projectlombok</groupId><artifactId>lombok</artifactId><optional>true</optional></dependency>

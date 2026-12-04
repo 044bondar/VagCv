@@ -110,6 +110,17 @@ garage:
     chunk-size: 5                            # скільки рядків в одній транзакції (chunk)
     skip-limit: 3                            # скільки поганих рядків дозволено пропустити; більше - крок FAILED
 
+  reporting:                                 # ЛР 12: PDF/CSV-звіти
+    company-name: VAG.CV Garage
+    zone: Europe/Kyiv                        # у цій зоні друкуються всі дати
+    currency: USD
+    max-report-rows: 200                     # більше рядків - 422 замість «важкого» PDF (для великих вибірок є CSV)
+    csv-delimiter: ";"                       # ';' відкривається в Excel з українською локаллю
+    prep-fee: 150.00                         # передпродажна підготовка, рядок рахунку
+    discount-mileage-km: 200000              # пробіг понад цей поріг - знижка
+    discount-percent: 3
+    vat-percent: 20
+
 logging:
   level:
     com.vagcv.garage.batch.IMPORT: INFO          # рядки "IMPORT SKIP row=..."

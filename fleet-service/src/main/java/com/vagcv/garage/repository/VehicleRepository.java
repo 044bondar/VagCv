@@ -14,4 +14,10 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
     boolean existsByVinAndIdNot(String vin, Long id);
 
     List<Vehicle> findByStatus(VehicleStatus status);
+
+    long countByStatus(VehicleStatus status);
+
+    List<Vehicle> findAllByOrderByIdAsc();
+
+    List<Vehicle> findByStatusOrderByIdAsc(VehicleStatus status);
 }
