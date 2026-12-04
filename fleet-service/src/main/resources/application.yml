@@ -1,0 +1,101 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: fleet-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/garage}
+    username: ${DB_USER:garage}
+    password: ${DB_PASSWORD:garage}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none            # схемою керує ТІЛЬКИ Liquibase
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+  quartz:
+    job-store-type: jdbc               # стан jobs/triggers у PostgreSQL (QRTZ_* таблиці), а не в пам'яті
+    jdbc:
+      initialize-schema: never         # схему QRTZ_* створює Liquibase (003-quartz-schema), не Spring
+    overwrite-existing-jobs: true      # зміни у QuartzConfig перезаписують збережені в БД jobs
+    wait-for-jobs-to-complete-on-shutdown: true
+    properties:
+      org.quartz.scheduler.instanceName: vagcv-scheduler
+      org.quartz.threadPool.threadCount: "5"
+      org.quartz.jobStore.driverDelegateClass: org.quartz.impl.jdbcjobstore.PostgreSQLDelegate
+      org.quartz.jobStore.useProperties: "false"
+      org.quartz.jobStore.isClustered: "false"
+      org.quartz.jobStore.misfireThreshold: "60000"   # 60 c: пізніше за це запуск вважається misfire
+  security:
+    oauth2:
+      client:
+        registration:
+          keycloak:
+            client-id: garage-ui
+            client-secret: garage-ui-secret
+            scope: openid,profile,email
+            authorization-grant-type: authorization_code
+        provider:
+          keycloak:
+            issuer-uri: ${KEYCLOAK_URL:http://localhost:8180}/realms/garage-realm
+            user-name-attribute: preferred_username
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_URL:http://localhost:8180}/realms/garage-realm
+
+# --- Інтеграція з analytics-service (ЛР 9) ---
+integration:
+  analytics:
+    client: ${ANALYTICS_CLIENT:http}              # який адаптер використовувати: http | grpc (інше -> помилка старту)
+    http:
+      base-url: ${ANALYTICS_HTTP_URL:http://localhost:8081}
+      connect-timeout: ${ANALYTICS_HTTP_CONNECT_TIMEOUT:2s}   # тайм-аут встановлення з'єднання
+      read-timeout: ${ANALYTICS_HTTP_READ_TIMEOUT:3s}         # тайм-аут читання відповіді
+    grpc:
+      target: ${ANALYTICS_GRPC_TARGET:localhost:9091}
+      deadline: ${ANALYTICS_GRPC_DEADLINE:3s}                 # граничний час виконання кожного виклику
+
+# --- ЛР 10, частина 1: стійкість виклику сервісу B (Resilience4j). ВСІ числа тут, а не в коді. ---
+# Один екземпляр "analytics" на всі три порти: сервіс B або доступний, або ні.
+resilience4j:
+  retry:
+    instances:
+      analytics:
+        max-attempts: 3                          # усього спроб (перша + 2 повтори)
+        wait-duration: 300ms                     # пауза перед другою спробою
+        enable-exponential-backoff: true         # кожна наступна пауза довша
+        exponential-backoff-multiplier: 2        # 300ms -> 600ms
+        retry-exceptions:                        # повторюємо ЛИШЕ те, що може бути тимчасовим
+          - com.vagcv.garage.exception.RemoteUnavailableException
+        ignore-exceptions:                       # "не знайдено" та відхилений виклик повторювати безглуздо
+          - com.vagcv.garage.exception.RemoteNotFoundException
+          - com.vagcv.garage.exception.CircuitOpenException
+  circuitbreaker:
+    instances:
+      analytics:
+        sliding-window-type: COUNT_BASED         # вікно рахується за кількістю викликів
+        sliding-window-size: 6                   # розмір вікна: останні 6 викликів
+        minimum-number-of-calls: 4               # менше 4 викликів у вікні - рішення не приймається
+        failure-rate-threshold: 50               # поріг: >= 50% збоїв у вікні -> OPEN
+        wait-duration-in-open-state: 20s         # скільки вимикач розімкнений, перш ніж пробувати знову
+        permitted-number-of-calls-in-half-open-state: 2   # скільки пробних запитів пропускає в HALF_OPEN
+        automatic-transition-from-open-to-half-open-enabled: true   # OPEN -> HALF_OPEN без нового виклику (видно в логах)
+        record-exceptions:                       # тільки це вважається збоєм
+          - com.vagcv.garage.exception.RemoteUnavailableException
+        ignore-exceptions:                       # "не знайдено" - не збій і не успіх
+          - com.vagcv.garage.exception.RemoteNotFoundException
+
+# --- ЛР 10, частина 2 і 3: ключі ідемпотентності та запланований purge під замком ShedLock ---
+idempotency:
+  ttl: 24h                                       # скільки зберігаються ключі
+  purge:
+    cron: "*/20 * * * * *"                       # ДЛЯ ДЕМО кожні 20 с (у продакшені: наприклад, раз на годину)
+    lock-at-most-for: PT30S                      # замок знімається сам, якщо екземпляр упав
+    lock-at-least-for: PT15S                     # замок тримається мінімум стільки, навіть якщо метод завершився швидше
+
+logging:
+  level:
+    com.vagcv.garage: INFO
+    com.vagcv.garage.resilience: INFO            # рядки RETRY / CIRCUIT BREAKER
+    net.javacrumbs.shedlock: DEBUG               # на екземплярі без замка видно "Not executing ... It's locked."
