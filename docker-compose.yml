@@ -1,0 +1,41 @@
+# Інфраструктура для локальної розробки: PostgreSQL + Keycloak.
+# Профіль "apps" додатково запускає analytics-service (потрібен jar: mvn -pl analytics-service -am package -DskipTests):
+#   docker compose --profile apps up -d --build
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: vagcv-postgres
+    environment:
+      POSTGRES_DB: garage
+      POSTGRES_USER: garage
+      POSTGRES_PASSWORD: garage
+    ports:
+      - "5433:5432"
+    volumes:
+      - vagcv-pgdata:/var/lib/postgresql/data
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0.7
+    container_name: vagcv-keycloak
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+    ports:
+      - "8180:8080"
+    volumes:
+      - ./keycloak/garage-realm.json:/opt/keycloak/data/import/garage-realm.json:ro
+
+  analytics-service:
+    profiles: ["apps"]
+    build: ./analytics-service
+    container_name: vagcv-analytics
+    environment:
+      ANALYTICS_GRPC_ENABLED: "true"     # у контейнері вмикаємо gRPC-сервер змінною оточення
+      ANALYTICS_GRPC_PORT: "9091"
+    ports:
+      - "8081:8081"
+      - "9091:9091"
+
+volumes:
+  vagcv-pgdata:
