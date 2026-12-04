@@ -16,6 +16,8 @@ public record VehicleResponseDto(
         BigDecimal targetResalePrice,
         BigDecimal expectedProfit,
         VehicleStatus status,
+        Instant createdAt,
         String createdBy,
-        Instant updatedAt) {
+        Instant updatedAt,
+        String updatedBy) {
 }

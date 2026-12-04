@@ -1,5 +1,6 @@
 package com.vagcv.garage.scheduling;
 
+import com.vagcv.garage.audit.SystemIdentity;
 import com.vagcv.garage.service.FleetSnapshotService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -23,7 +24,7 @@ public class FleetSnapshotJob implements Job {
     @Override
     public void execute(JobExecutionContext context) throws JobExecutionException {
         try {
-            boolean created = service.takeSnapshot();
+            boolean created = SystemIdentity.callAs(SystemIdentity.QUARTZ_FLEET_SNAPSHOT, service::takeSnapshot);
             log.info("FleetSnapshotJob finished: {}", created ? "snapshot created" : "already existed, skipped");
         } catch (RuntimeException e) {
             log.error("FleetSnapshotJob failed: {} -> no immediate retry, next scheduled run will try again", e.getMessage());

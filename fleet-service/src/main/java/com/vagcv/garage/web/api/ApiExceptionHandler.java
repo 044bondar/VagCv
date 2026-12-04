@@ -1,5 +1,6 @@
 package com.vagcv.garage.web.api;
 
+import com.vagcv.garage.batch.InvalidImportFileException;
 import com.vagcv.garage.exception.CircuitOpenException;
 import com.vagcv.garage.exception.ConflictException;
 import com.vagcv.garage.exception.NotFoundException;
@@ -50,6 +51,12 @@ public class ApiExceptionHandler {
     @ExceptionHandler(ConflictException.class)
     ProblemDetail conflict(ConflictException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    /** ЛР 11: некоректна/небезпечна назва файлу імпорту (path traversal тощо) -> 400. */
+    @ExceptionHandler(InvalidImportFileException.class)
+    ProblemDetail invalidImportFile(InvalidImportFileException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

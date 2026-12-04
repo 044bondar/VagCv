@@ -1,5 +1,6 @@
 package com.vagcv.garage.scheduling;
 
+import com.vagcv.garage.audit.SystemIdentity;
 import com.vagcv.garage.service.StaleRepairService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -51,7 +52,7 @@ public class StaleRepairJob implements Job {
             if (simulateFailure) {
                 throw new IllegalStateException("Simulated failure (simulateFailure=true)");
             }
-            int created = service.createReminders(staleDays);
+            int created = SystemIdentity.callAs(SystemIdentity.QUARTZ_STALE_REPAIR, () -> service.createReminders(staleDays));
             log.info("StaleRepairJob finished: {} new reminder(s)", created);
         } catch (RuntimeException e) {
             JobExecutionException wrapped = new JobExecutionException("StaleRepairJob failed: " + e.getMessage(), e);

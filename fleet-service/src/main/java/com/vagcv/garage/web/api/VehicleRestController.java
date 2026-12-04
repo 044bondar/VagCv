@@ -39,7 +39,7 @@ public class VehicleRestController {
     public ResponseEntity<VehicleResponseDto> create(@Valid @RequestBody VehicleRequestDto request, Authentication auth,
                                                      @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey) {
         var result = idempotency.execute(auth.getName(), idempotencyKey, request, VehicleResponseDto.class,
-                HttpStatus.CREATED.value(), () -> service.create(request, auth.getName()));
+                HttpStatus.CREATED.value(), () -> service.create(request));
         ResponseEntity.BodyBuilder response = ResponseEntity.status(result.status());
         if (result.replayed()) {
             response.header("Idempotent-Replayed", "true");
@@ -48,14 +48,13 @@ public class VehicleRestController {
     }
 
     @PutMapping("/{id}")
-    public VehicleResponseDto update(@PathVariable Long id, @Valid @RequestBody VehicleRequestDto request,
-                                     Authentication auth) {
-        return service.update(id, request, auth.getName());
+    public VehicleResponseDto update(@PathVariable Long id, @Valid @RequestBody VehicleRequestDto request) {
+        return service.update(id, request);
     }
 
     @PostMapping("/{id}/ready-for-sale")
-    public VehicleResponseDto markReadyForSale(@PathVariable Long id, Authentication auth) {
-        return service.markReadyForSale(id, auth.getName());
+    public VehicleResponseDto markReadyForSale(@PathVariable Long id) {
+        return service.markReadyForSale(id);
     }
 
     @DeleteMapping("/{id}")

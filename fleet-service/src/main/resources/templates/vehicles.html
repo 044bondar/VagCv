@@ -11,7 +11,7 @@
 <table>
   <tr>
     <th>ID</th><th>VIN</th><th>Brand</th><th>Model</th><th>Year</th><th>Mileage, km</th>
-    <th>Purchase</th><th>Target resale</th><th>Expected profit</th><th>Status</th><th>Operator</th><th>Actions</th>
+    <th>Purchase</th><th>Target resale</th><th>Expected profit</th><th>Status</th><th>Created by</th><th>Updated by</th><th>Actions</th>
   </tr>
   <tr th:each="v : ${vehicles}">
     <td th:text="${v.id}"></td>
@@ -25,6 +25,7 @@
     <td th:text="${v.expectedProfit}"></td>
     <td th:text="${v.status}" th:class="${'status-' + v.status}"></td>
     <td th:text="${v.createdBy}"></td>
+    <td th:text="${v.updatedBy}"></td>
     <td>
       <a th:href="@{/ui/vehicles/{id}/edit(id=${v.id})}">Edit</a>
       <form class="inline" th:action="@{/ui/vehicles/{id}/ready-for-sale(id=${v.id})}" method="post">

@@ -1,5 +1,6 @@
 package com.vagcv.garage.domain;
 
+import com.vagcv.garage.audit.AuditableEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -7,7 +8,6 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.time.LocalDate;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -19,7 +19,7 @@ import lombok.Setter;
 @Getter
 @Setter
 @NoArgsConstructor
-public class FleetSnapshot {
+public class FleetSnapshot extends AuditableEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -42,7 +42,4 @@ public class FleetSnapshot {
 
     @Column(name = "expected_profit", nullable = false)
     private BigDecimal expectedProfit;
-
-    @Column(name = "created_at", nullable = false)
-    private Instant createdAt;
 }

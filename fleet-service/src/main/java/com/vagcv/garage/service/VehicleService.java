@@ -38,36 +38,33 @@ public class VehicleService {
     }
 
     @Transactional
-    public VehicleResponseDto create(VehicleRequestDto request, String operator) {
+    public VehicleResponseDto create(VehicleRequestDto request) {
         if (repository.existsByVin(request.getVin())) {
             throw new ConflictException("Vehicle with VIN " + request.getVin() + " already exists");
         }
         Vehicle vehicle = mapper.toEntity(request);
         vehicle.setStatus(VehicleStatus.IN_REPAIR);          // нове авто завжди починає з ремонту
-        touch(vehicle, operator);
         return mapper.toResponse(repository.save(vehicle));
     }
 
     @Transactional
-    public VehicleResponseDto update(Long id, VehicleRequestDto request, String operator) {
+    public VehicleResponseDto update(Long id, VehicleRequestDto request) {
         Vehicle vehicle = load(id);
         if (repository.existsByVinAndIdNot(request.getVin(), id)) {
             throw new ConflictException("Vehicle with VIN " + request.getVin() + " already exists");
         }
         mapper.updateEntity(request, vehicle);
-        touch(vehicle, operator);
         return mapper.toResponse(repository.save(vehicle));
     }
 
     /** Перевести авто в статус "готове до продажу". Проданий (SOLD) повторно виставити не можна. */
     @Transactional
-    public VehicleResponseDto markReadyForSale(Long id, String operator) {
+    public VehicleResponseDto markReadyForSale(Long id) {
         Vehicle vehicle = load(id);
         if (vehicle.getStatus() == VehicleStatus.SOLD) {
             throw new ConflictException("Vehicle " + id + " is already SOLD and cannot be listed again");
         }
         vehicle.setStatus(VehicleStatus.READY_FOR_SALE);
-        touch(vehicle, operator);
         return mapper.toResponse(repository.save(vehicle));
     }
 
@@ -102,10 +99,5 @@ public class VehicleService {
 
     private Vehicle load(Long id) {
         return repository.findById(id).orElseThrow(() -> new NotFoundException("Vehicle " + id + " not found"));
-    }
-
-    private void touch(Vehicle vehicle, String operator) {
-        vehicle.setCreatedBy(operator);
-        vehicle.setUpdatedAt(clock.instant());
     }
 }

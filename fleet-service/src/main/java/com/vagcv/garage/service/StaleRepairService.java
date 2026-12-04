@@ -56,7 +56,7 @@ public class StaleRepairService {
                 continue; // вже створено сьогодні - це і є ідемпотентність
             }
             int days = lastChange == null ? 0 : (int) Duration.between(lastChange, now).toDays();
-            reminders.save(RepairReminder.of(vehicle.getId(), today, days, now));
+            reminders.save(RepairReminder.of(vehicle.getId(), today, days));
             created++;
         }
         log.info("Stale repair check (staleDays={}): created {} new reminder(s) for {}", staleDays, created, today);

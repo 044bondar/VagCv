@@ -38,7 +38,7 @@ public class VehicleViewController {
                          Authentication auth, Model model) {
         if (!errors.hasErrors()) {
             try {
-                service.create(vehicle, auth.getName());
+                service.create(vehicle);
                 return "redirect:/ui/vehicles";
             } catch (ConflictException e) {
                 errors.rejectValue("vin", "duplicate", e.getMessage());
@@ -58,7 +58,7 @@ public class VehicleViewController {
                          BindingResult errors, Authentication auth, Model model) {
         if (!errors.hasErrors()) {
             try {
-                service.update(id, vehicle, auth.getName());
+                service.update(id, vehicle);
                 return "redirect:/ui/vehicles";
             } catch (ConflictException e) {
                 errors.rejectValue("vin", "duplicate", e.getMessage());
@@ -70,7 +70,7 @@ public class VehicleViewController {
     @PostMapping("/{id}/ready-for-sale")
     public String markReady(@PathVariable Long id, Authentication auth, RedirectAttributes redirect) {
         try {
-            service.markReadyForSale(id, auth.getName());
+            service.markReadyForSale(id);
             redirect.addFlashAttribute("message", "Vehicle " + id + " is now READY_FOR_SALE");
         } catch (ConflictException e) {
             redirect.addFlashAttribute("error", e.getMessage());

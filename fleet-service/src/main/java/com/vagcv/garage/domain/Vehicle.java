@@ -1,19 +1,21 @@
 package com.vagcv.garage.domain;
 
+import com.vagcv.garage.audit.AuditableEntity;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
-import java.time.Instant;
+import org.hibernate.envers.Audited;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /** Автомобіль у гаражі: від викупу до перепродажу. Таблиця створюється Liquibase (001-create-vehicles). */
 @Entity
+@Audited
 @Table(name = "vehicles")
 @Getter
 @Setter
 @NoArgsConstructor
-public class Vehicle {
+public class Vehicle extends AuditableEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -36,8 +38,4 @@ public class Vehicle {
     @Enumerated(EnumType.STRING)
     private VehicleStatus status;
 
-    /** Оператор (preferred_username з Keycloak), який вніс або змінив авто. */
-    private String createdBy;
-
-    private Instant updatedAt;
 }

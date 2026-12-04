@@ -1,0 +1,62 @@
+databaseChangeLog:
+  # ЛР 11, п.1: поля аудиту (created_at / created_by / updated_at / updated_by) для трьох таблиць.
+  # Існуючі рядки заповнюємо: автор = 'migration', дати беремо з наявних колонок.
+
+  # --- vehicles: вже є created_by (NOT NULL) та updated_at (NOT NULL); додаємо created_at, updated_by ---
+  - changeSet:
+      id: 006-audit-vehicles
+      author: vagcv
+      changes:
+        - addColumn:
+            tableName: vehicles
+            columns:
+              - column: { name: created_at, type: TIMESTAMPTZ }
+              - column: { name: updated_by, type: VARCHAR(100) }
+        - sql:
+            sql: "UPDATE vehicles SET created_at = updated_at, updated_by = created_by"
+        - addNotNullConstraint: { tableName: vehicles, columnName: created_at, columnDataType: TIMESTAMPTZ }
+        - addNotNullConstraint: { tableName: vehicles, columnName: updated_by, columnDataType: "VARCHAR(100)" }
+      rollback:
+        - dropColumn: { tableName: vehicles, columnName: created_at }
+        - dropColumn: { tableName: vehicles, columnName: updated_by }
+
+  # --- repair_reminders і fleet_snapshots: є created_at (NOT NULL); додаємо решту ---
+  - changeSet:
+      id: 006-audit-repair-reminders
+      author: vagcv
+      changes:
+        - addColumn:
+            tableName: repair_reminders
+            columns:
+              - column: { name: created_by, type: VARCHAR(100) }
+              - column: { name: updated_at, type: TIMESTAMPTZ }
+              - column: { name: updated_by, type: VARCHAR(100) }
+        - sql:
+            sql: "UPDATE repair_reminders SET created_by = 'migration', updated_at = created_at, updated_by = 'migration'"
+        - addNotNullConstraint: { tableName: repair_reminders, columnName: created_by, columnDataType: "VARCHAR(100)" }
+        - addNotNullConstraint: { tableName: repair_reminders, columnName: updated_at, columnDataType: TIMESTAMPTZ }
+        - addNotNullConstraint: { tableName: repair_reminders, columnName: updated_by, columnDataType: "VARCHAR(100)" }
+      rollback:
+        - dropColumn: { tableName: repair_reminders, columnName: created_by }
+        - dropColumn: { tableName: repair_reminders, columnName: updated_at }
+        - dropColumn: { tableName: repair_reminders, columnName: updated_by }
+
+  - changeSet:
+      id: 006-audit-fleet-snapshots
+      author: vagcv
+      changes:
+        - addColumn:
+            tableName: fleet_snapshots
+            columns:
+              - column: { name: created_by, type: VARCHAR(100) }
+              - column: { name: updated_at, type: TIMESTAMPTZ }
+              - column: { name: updated_by, type: VARCHAR(100) }
+        - sql:
+            sql: "UPDATE fleet_snapshots SET created_by = 'migration', updated_at = created_at, updated_by = 'migration'"
+        - addNotNullConstraint: { tableName: fleet_snapshots, columnName: created_by, columnDataType: "VARCHAR(100)" }
+        - addNotNullConstraint: { tableName: fleet_snapshots, columnName: updated_at, columnDataType: TIMESTAMPTZ }
+        - addNotNullConstraint: { tableName: fleet_snapshots, columnName: updated_by, columnDataType: "VARCHAR(100)" }
+      rollback:
+        - dropColumn: { tableName: fleet_snapshots, columnName: created_by }
+        - dropColumn: { tableName: fleet_snapshots, columnName: updated_at }
+        - dropColumn: { tableName: fleet_snapshots, columnName: updated_by }

@@ -28,7 +28,8 @@ class VehicleInsightServiceTest {
     private VehicleResponseDto golf() {
         return new VehicleResponseDto(1L, "WVWZZZ1KZAW123456", "Volkswagen", "Golf", 2012, 185000,
                 new BigDecimal("5200.00"), new BigDecimal("6900.00"), new BigDecimal("1700.00"),
-                VehicleStatus.IN_REPAIR, "system", Instant.parse("2026-01-01T00:00:00Z"));
+                VehicleStatus.IN_REPAIR, Instant.parse("2026-01-01T00:00:00Z"), "system",
+                Instant.parse("2026-01-01T00:00:00Z"), "system");
     }
 
     @Test

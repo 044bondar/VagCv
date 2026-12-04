@@ -12,6 +12,15 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: none            # схемою керує ТІЛЬКИ Liquibase
+    properties:
+      org.hibernate.envers.audit_table_suffix: _aud       # ЛР 11: vehicles -> vehicles_aud (створює Liquibase 007)
+      org.hibernate.envers.revision_field_name: rev
+      org.hibernate.envers.revision_type_field_name: revtype
+  batch:
+    job:
+      enabled: false                    # ЛР 11: job НЕ стартує при запуску застосунку, лише за POST /api/admin/imports/vehicles
+    jdbc:
+      initialize-schema: never          # таблиці BATCH_* створює Liquibase (008), не Spring
   liquibase:
     change-log: classpath:db/changelog/db.changelog-master.yaml
   quartz:
@@ -94,8 +103,17 @@ idempotency:
     lock-at-most-for: PT30S                      # замок знімається сам, якщо екземпляр упав
     lock-at-least-for: PT15S                     # замок тримається мінімум стільки, навіть якщо метод завершився швидше
 
+# --- ЛР 11: імпорт CSV (Spring Batch). ВСІ числа тут, а не в коді. ---
+garage:
+  import:
+    directory: ${IMPORT_DIR:./import-data}   # єдина тека, з якої дозволено читати файли (відносно робочої теки процесу)
+    chunk-size: 5                            # скільки рядків в одній транзакції (chunk)
+    skip-limit: 3                            # скільки поганих рядків дозволено пропустити; більше - крок FAILED
+
 logging:
   level:
+    com.vagcv.garage.batch.IMPORT: INFO          # рядки "IMPORT SKIP row=..."
+    org.springframework.batch: INFO
     com.vagcv.garage: INFO
     com.vagcv.garage.resilience: INFO            # рядки RETRY / CIRCUIT BREAKER
     net.javacrumbs.shedlock: DEBUG               # на екземплярі без замка видно "Not executing ... It's locked."

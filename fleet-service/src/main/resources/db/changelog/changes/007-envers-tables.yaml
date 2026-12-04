@@ -1,0 +1,59 @@
+databaseChangeLog:
+  # ЛР 11, п.4: таблиці Hibernate Envers створює ТІЛЬКИ Liquibase (hibernate.ddl-auto = none).
+  # revinfo - одна ревізія = одна транзакція (хто і коли); vehicles_aud - стан авто в кожній ревізії.
+  - changeSet:
+      id: 007-envers-revinfo
+      author: vagcv
+      changes:
+        - createTable:
+            tableName: revinfo
+            columns:
+              - column: { name: rev, type: BIGINT, autoIncrement: true, constraints: { primaryKey: true, nullable: false } }
+              - column: { name: revtstmp, type: BIGINT, constraints: { nullable: false } }
+              - column: { name: username, type: VARCHAR(100), constraints: { nullable: false } }
+      rollback:
+        - dropTable: { tableName: revinfo }
+
+  - changeSet:
+      id: 007-envers-vehicles-aud
+      author: vagcv
+      changes:
+        - createTable:
+            tableName: vehicles_aud
+            columns:
+              - column: { name: id, type: BIGINT, constraints: { nullable: false } }
+              - column: { name: rev, type: BIGINT, constraints: { nullable: false } }
+              - column: { name: revtype, type: SMALLINT }
+              - column: { name: vin, type: VARCHAR(17) }
+              - column: { name: brand, type: VARCHAR(255) }
+              - column: { name: model, type: VARCHAR(255) }
+              - column: { name: manufacture_year, type: INT }
+              - column: { name: mileage_km, type: INT }
+              - column: { name: purchase_price, type: "NUMERIC(12,2)" }
+              - column: { name: target_resale_price, type: "NUMERIC(12,2)" }
+              - column: { name: status, type: VARCHAR(255) }
+              - column: { name: created_at, type: TIMESTAMPTZ }
+              - column: { name: created_by, type: VARCHAR(100) }
+              - column: { name: updated_by, type: VARCHAR(100) }
+        - addPrimaryKey: { tableName: vehicles_aud, columnNames: "id, rev", constraintName: pk_vehicles_aud }
+        - addForeignKeyConstraint:
+            baseTableName: vehicles_aud
+            baseColumnNames: rev
+            referencedTableName: revinfo
+            referencedColumnNames: rev
+            constraintName: fk_vehicles_aud_revinfo
+        # Початкова ревізія для авто, що існували до ЛР 11: історія не починається "з порожнечі".
+        - sql:
+            sql: >
+              INSERT INTO revinfo (revtstmp, username)
+              VALUES ((extract(epoch FROM now()) * 1000)::bigint, 'migration')
+        - sql:
+            sql: >
+              INSERT INTO vehicles_aud (id, rev, revtype, vin, brand, model, manufacture_year, mileage_km,
+                                        purchase_price, target_resale_price, status, created_at, created_by, updated_by)
+              SELECT v.id, (SELECT max(rev) FROM revinfo WHERE username = 'migration'), 0, v.vin, v.brand, v.model,
+                     v.manufacture_year, v.mileage_km, v.purchase_price, v.target_resale_price, v.status,
+                     v.created_at, v.created_by, v.updated_by
+              FROM vehicles v
+      rollback:
+        - dropTable: { tableName: vehicles_aud }

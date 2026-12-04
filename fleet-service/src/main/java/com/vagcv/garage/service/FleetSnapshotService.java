@@ -39,7 +39,6 @@ public class FleetSnapshotService {
         snapshot.setReadyForSale(summary.byStatus().getOrDefault(VehicleStatus.READY_FOR_SALE, 0L).intValue());
         snapshot.setSold(summary.byStatus().getOrDefault(VehicleStatus.SOLD, 0L).intValue());
         snapshot.setExpectedProfit(summary.totalExpectedProfit());
-        snapshot.setCreatedAt(now);
         snapshots.save(snapshot);
         log.info("Fleet snapshot for {} saved: total={}, expectedProfit={}", today,
                 snapshot.getTotalVehicles(), snapshot.getExpectedProfit());
