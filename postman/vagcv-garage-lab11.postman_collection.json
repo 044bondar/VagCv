@@ -1,0 +1,803 @@
+{
+  "info": {
+    "name": "VAG.CV Garage - Lab 11 (Auditing + Spring Batch)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Run order: folder 0 (tokens), 11a (audit/history), 11b (batch import: run 1..11 in order; wait 2-3 s before each status request), 11c (path traversal). Fresh DB recommended: re-running 11b request 1 gives 409 because the file was already imported (that is the expected behaviour; use rerun=true)."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "keycloakUrl",
+      "value": "http://localhost:8180"
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "mechanicToken",
+      "value": ""
+    },
+    {
+      "key": "auditVehicleId",
+      "value": ""
+    },
+    {
+      "key": "exec1",
+      "value": ""
+    },
+    {
+      "key": "exec2",
+      "value": ""
+    },
+    {
+      "key": "exec3",
+      "value": ""
+    },
+    {
+      "key": "exec4",
+      "value": ""
+    },
+    {
+      "key": "auditVin",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Tokens (Keycloak)",
+      "item": [
+        {
+          "name": "Token: admin_user (ADMIN)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('token received', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('adminToken', pm.response.json().access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{keycloakUrl}}/realms/garage-realm/protocol/openid-connect/token",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password"
+                },
+                {
+                  "key": "client_id",
+                  "value": "garage-postman"
+                },
+                {
+                  "key": "username",
+                  "value": "admin_user"
+                },
+                {
+                  "key": "password",
+                  "value": "admin123"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Token: mechanic_user (MECHANIC)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('token received', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('mechanicToken', pm.response.json().access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{keycloakUrl}}/realms/garage-realm/protocol/openid-connect/token",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password"
+                },
+                {
+                  "key": "client_id",
+                  "value": "garage-postman"
+                },
+                {
+                  "key": "username",
+                  "value": "mechanic_user"
+                },
+                {
+                  "key": "password",
+                  "value": "mechanic123"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "11a. Audit + history (Envers)",
+      "item": [
+        {
+          "name": "1. Create car as mechanic_user",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/vehicles",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{mechanicToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vin\": \"{{auditVin}}\",\n  \"brand\": \"Volkswagen\",\n  \"model\": \"Golf\",\n  \"manufactureYear\": 2012,\n  \"mileageKm\": 180000,\n  \"purchasePrice\": 5000.0,\n  \"targetResalePrice\": 6800.0\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('auditVin', 'WVWZZZ1KZAW' + String(Math.floor(Math.random()*900000)+100000));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('auditVehicleId', pm.response.json().id);",
+                  "pm.test('createdBy = mechanic_user', () => pm.expect(pm.response.json().createdBy).to.eql('mechanic_user'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Update mileage as admin_user",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/vehicles/{{auditVehicleId}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vin\": \"{{auditVin}}\",\n  \"brand\": \"Volkswagen\",\n  \"model\": \"Golf\",\n  \"manufactureYear\": 2012,\n  \"mileageKm\": 185500,\n  \"purchasePrice\": 5000.0,\n  \"targetResalePrice\": 6800.0\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('createdBy stays, updatedBy = admin_user', () => { const j = pm.response.json(); pm.expect(j.createdBy).to.eql('mechanic_user'); pm.expect(j.updatedBy).to.eql('admin_user'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. Mark ready for sale as mechanic_user",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/vehicles/{{auditVehicleId}}/ready-for-sale",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{mechanicToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4. HISTORY as admin_user (expect 3 versions)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/admin/vehicles/{{auditVehicleId}}/history",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('3 versions with authors', () => { const h = pm.response.json(); pm.expect(h.length).to.eql(3); pm.expect(h.map(x => x.changedBy)).to.eql(['mechanic_user','admin_user','mechanic_user']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5. HISTORY as mechanic_user (expect 403)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/admin/vehicles/{{auditVehicleId}}/history",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{mechanicToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 for non-admin', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6. BONUS: versions written by DB trigger",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/admin/vehicles/{{auditVehicleId}}/db-versions",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('3 trigger versions', () => pm.expect(pm.response.json().length).to.eql(3));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7. BONUS: state at a moment (fn_vehicle_at, now)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/admin/vehicles/{{auditVehicleId}}/db-versions/at?at={{$isoTimestamp}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('latest version = 3', () => pm.expect(pm.response.json().versionNo).to.eql(3));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "11b. Batch import (CSV)",
+      "item": [
+        {
+          "name": "1. Launch vehicles-1.csv (expect 202)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/admin/imports/vehicles?file=vehicles-1.csv",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('202 Accepted', () => pm.response.to.have.status(202));",
+                  "const j = pm.response.json(); pm.collectionVariables.set('exec1', j.executionId);",
+                  "pm.test('Location header present', () => pm.expect(pm.response.headers.get('Location')).to.include('/api/admin/imports/'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Status of run 1 (wait 2-3 s, then send)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/admin/imports/{{exec1}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('COMPLETED', () => pm.expect(pm.response.json().status).to.eql('COMPLETED'));",
+                  "pm.test('6 written', () => pm.expect(pm.response.json().steps[0].written).to.eql(6));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. Launch SAME file again (expect 409)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/admin/imports/vehicles?file=vehicles-1.csv",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 Conflict', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4. Launch SAME file with rerun=true (expect 202)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/admin/imports/vehicles?file=vehicles-1.csv&rerun=true",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('202 Accepted', () => pm.response.to.have.status(202));",
+                  "const j = pm.response.json(); pm.collectionVariables.set('exec2', j.executionId);",
+                  "pm.test('Location header present', () => pm.expect(pm.response.headers.get('Location')).to.include('/api/admin/imports/'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5. Status of rerun (all 6 filtered: nothing changed)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/admin/imports/{{exec2}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('6 filtered, 0 written', () => { const s = pm.response.json().steps[0]; pm.expect(s.filtered).to.eql(6); pm.expect(s.written).to.eql(0); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6. Launch vehicles-2-with-errors.csv (expect 202)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/admin/imports/vehicles?file=vehicles-2-with-errors.csv",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('202 Accepted', () => pm.response.to.have.status(202));",
+                  "const j = pm.response.json(); pm.collectionVariables.set('exec3', j.executionId);",
+                  "pm.test('Location header present', () => pm.expect(pm.response.headers.get('Location')).to.include('/api/admin/imports/'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7. Status: 3 skipped, 1 filtered, 2 written",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/admin/imports/{{exec3}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('COMPLETED with skips', () => { const j = pm.response.json(); pm.expect(j.status).to.eql('COMPLETED'); const s = j.steps[0]; pm.expect(s.skipped).to.eql(3); pm.expect(s.filtered).to.eql(1); pm.expect(s.written).to.eql(2); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8. Launch vehicles-3-too-many-errors.csv (202)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/admin/imports/vehicles?file=vehicles-3-too-many-errors.csv",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('202 Accepted', () => pm.response.to.have.status(202));",
+                  "const j = pm.response.json(); pm.collectionVariables.set('exec4', j.executionId);",
+                  "pm.test('Location header present', () => pm.expect(pm.response.headers.get('Location')).to.include('/api/admin/imports/'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9. Status: FAILED (skip limit exceeded)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/admin/imports/{{exec4}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('FAILED', () => pm.expect(pm.response.json().status).to.eql('FAILED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10. Unknown execution id (expect 404)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/admin/imports/999999",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11. As mechanic_user (expect 403)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/admin/imports/vehicles?file=vehicles-1.csv",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{mechanicToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "11c. Path traversal (all expect 400)",
+      "item": [
+        {
+          "name": "file=../secret.csv (encoded)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/admin/imports/vehicles?file=..%2Fsecret.csv",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "file=../secret.csv",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/admin/imports/vehicles?file=..%2Fsecret.csv",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "file=..\\\\secret.csv",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/admin/imports/vehicles?file=..%5Csecret.csv",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "file=/etc/passwd",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/admin/imports/vehicles?file=%2Fetc%2Fpasswd",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "file=C:\\\\Windows\\\\win.ini",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/admin/imports/vehicles?file=C:%5CWindows%5Cwin.ini",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "file=sub/vehicles-1.csv",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/admin/imports/vehicles?file=sub%2Fvehicles-1.csv",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "file=vehicles-1.txt",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/admin/imports/vehicles?file=vehicles-1.txt",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
