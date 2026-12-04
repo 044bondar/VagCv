@@ -1,0 +1,11 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: analytics-service
+
+analytics:
+  grpc:
+    enabled: ${ANALYTICS_GRPC_ENABLED:false}   # за замовчуванням gRPC-сервер ВИМКНЕНИЙ
+    port: ${ANALYTICS_GRPC_PORT:9091}          # порт з налаштувань (в Docker перевизначається змінною)
