@@ -1,0 +1,53 @@
+syntax = "proto3";
+
+package vagcv.analytics.v1;
+
+option java_multiple_files = true;
+option java_package = "com.vagcv.contracts.analytics";
+option java_outer_classname = "AnalyticsProto";
+
+// Контракт між fleet-service (клієнт) і analytics-service (сервер).
+// Java-класи генеруються під час збірки (target/generated-sources/protobuf), у репозиторії їх немає.
+service AnalyticsService {
+  // Ринкова ціна авто за маркою, моделлю і роком. Невідома модель -> NOT_FOUND
+  rpc GetMarketPrice (MarketPriceRequest) returns (MarketPriceResponse);
+  // Історія авто за VIN. Невідомий VIN -> NOT_FOUND
+  rpc GetVinHistory (VinHistoryRequest) returns (VinHistoryResponse);
+  // Залишок запчастини на складі. Невідомий артикул -> NOT_FOUND
+  rpc GetPartStock (PartStockRequest) returns (PartStockResponse);
+}
+
+message MarketPriceRequest {
+  string brand = 1;
+  string model = 2;
+  int32 year = 3;
+}
+
+message MarketPriceResponse {
+  string brand = 1;
+  string model = 2;
+  int32 year = 3;
+  string price = 4;            // десятковий рядок, напр. "6450.00" (без double)
+}
+
+message VinHistoryRequest {
+  string vin = 1;
+}
+
+message VinHistoryResponse {
+  string vin = 1;
+  int32 accidents = 2;
+  int32 owners = 3;
+  bool mileage_rollback_suspected = 4;
+}
+
+message PartStockRequest {
+  string part_number = 1;
+}
+
+message PartStockResponse {
+  string part_number = 1;
+  string name = 2;
+  int32 quantity = 3;
+  string unit_price = 4;       // десятковий рядок
+}

@@ -1,0 +1,453 @@
+{
+  "info": {
+    "name": "VAG.CV Garage - Lab 10 (Resilience)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Run order: folder 0 (tokens), then 10a and 10b. In 10a the 503 request is run with analytics-service STOPPED. In 10b run requests 1..6 in order."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "keycloakUrl",
+      "value": "http://localhost:8180"
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "mechanicToken",
+      "value": ""
+    },
+    {
+      "key": "vehicleId",
+      "value": ""
+    },
+    {
+      "key": "idemKey",
+      "value": ""
+    },
+    {
+      "key": "idemVin",
+      "value": ""
+    },
+    {
+      "key": "idemVin2",
+      "value": ""
+    },
+    {
+      "key": "idemVehicleId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Tokens (Keycloak)",
+      "item": [
+        {
+          "name": "Token: admin_user (ADMIN)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('token received', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('adminToken', pm.response.json().access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{keycloakUrl}}/realms/garage-realm/protocol/openid-connect/token",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password"
+                },
+                {
+                  "key": "client_id",
+                  "value": "garage-postman"
+                },
+                {
+                  "key": "username",
+                  "value": "admin_user"
+                },
+                {
+                  "key": "password",
+                  "value": "admin123"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Token: mechanic_user (MECHANIC)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('token received', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('mechanicToken', pm.response.json().access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{keycloakUrl}}/realms/garage-realm/protocol/openid-connect/token",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password"
+                },
+                {
+                  "key": "client_id",
+                  "value": "garage-postman"
+                },
+                {
+                  "key": "username",
+                  "value": "mechanic_user"
+                },
+                {
+                  "key": "password",
+                  "value": "mechanic123"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "10a. Resilience (retry, circuit breaker, fallback)",
+      "item": [
+        {
+          "name": "Market price (analytics UP) -> 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/vehicles/1/market-price",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{mechanicToken}}"
+              }
+            ]
+          }
+        },
+        {
+          "name": "Part NO-SUCH-PART -> 404 (not found is not a failure, not retried)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/parts/NO-SUCH-PART/stock",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{mechanicToken}}"
+              }
+            ]
+          }
+        },
+        {
+          "name": "Part BRK-001 (run with analytics STOPPED) -> 503",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 503', () => pm.response.to.have.status(503));",
+                  "pm.test('explains the reason', () => pm.expect(pm.response.json().detail).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/parts/BRK-001/stock",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{mechanicToken}}"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10b. Idempotency-Key",
+      "item": [
+        {
+          "name": "1. Create vehicle with Idempotency-Key (admin) -> 201",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const chars = 'ABCDEFGHJKLMNPRSTUVWXYZ0123456789';",
+                  "const vin = () => 'WVW' + Array.from({length: 14}, () => chars[Math.floor(Math.random() * chars.length)]).join('');",
+                  "pm.collectionVariables.set('idemKey', pm.variables.replaceIn('{{$guid}}'));",
+                  "pm.collectionVariables.set('idemVin', vin());",
+                  "pm.collectionVariables.set('idemVin2', vin());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "pm.test('not a replay', () => pm.expect(pm.response.headers.has('Idempotent-Replayed')).to.eql(false));",
+                  "pm.collectionVariables.set('idemVehicleId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/vehicles",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idemKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vin\": \"{{idemVin}}\",\n  \"brand\": \"Volkswagen\",\n  \"model\": \"Golf\",\n  \"manufactureYear\": 2012,\n  \"mileageKm\": 150000,\n  \"purchasePrice\": 5000.0,\n  \"targetResalePrice\": 6500.0\n}"
+            }
+          }
+        },
+        {
+          "name": "2. REPEAT same key + same body (admin) -> 201 replay, same id",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 (stored response)', () => pm.response.to.have.status(201));",
+                  "pm.test('marked as replay', () => pm.response.to.have.header('Idempotent-Replayed', 'true'));",
+                  "pm.test('same vehicle id as the first response', () => pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('idemVehicleId'))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/vehicles",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idemKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vin\": \"{{idemVin}}\",\n  \"brand\": \"Volkswagen\",\n  \"model\": \"Golf\",\n  \"manufactureYear\": 2012,\n  \"mileageKm\": 150000,\n  \"purchasePrice\": 5000.0,\n  \"targetResalePrice\": 6500.0\n}"
+            }
+          }
+        },
+        {
+          "name": "3. Same key from ANOTHER user (mechanic) -> 409 (processed as a new request, VIN exists)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409: key is scoped to the user, so the request was really executed', () => pm.response.to.have.status(409));",
+                  "pm.test('not a replay', () => pm.expect(pm.response.headers.has('Idempotent-Replayed')).to.eql(false));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/vehicles",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{mechanicToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idemKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vin\": \"{{idemVin}}\",\n  \"brand\": \"Volkswagen\",\n  \"model\": \"Golf\",\n  \"manufactureYear\": 2012,\n  \"mileageKm\": 150000,\n  \"purchasePrice\": 5000.0,\n  \"targetResalePrice\": 6500.0\n}"
+            }
+          }
+        },
+        {
+          "name": "4. Same key, DIFFERENT body (admin) -> 422",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('422 Unprocessable Entity', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/vehicles",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idemKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vin\": \"{{idemVin2}}\",\n  \"brand\": \"Volkswagen\",\n  \"model\": \"Golf\",\n  \"manufactureYear\": 2012,\n  \"mileageKm\": 150000,\n  \"purchasePrice\": 5000.0,\n  \"targetResalePrice\": 6500.0\n}"
+            }
+          }
+        },
+        {
+          "name": "5. No Idempotency-Key -> 201 (normal mode)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/vehicles",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vin\": \"{{idemVin2}}\",\n  \"brand\": \"Volkswagen\",\n  \"model\": \"Golf\",\n  \"manufactureYear\": 2012,\n  \"mileageKm\": 150000,\n  \"purchasePrice\": 5000.0,\n  \"targetResalePrice\": 6500.0\n}"
+            }
+          }
+        },
+        {
+          "name": "6. Repeat WITHOUT key -> 409 (nothing is deduplicated without a key)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 VIN already exists', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/vehicles",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vin\": \"{{idemVin2}}\",\n  \"brand\": \"Volkswagen\",\n  \"model\": \"Golf\",\n  \"manufactureYear\": 2012,\n  \"mileageKm\": 150000,\n  \"purchasePrice\": 5000.0,\n  \"targetResalePrice\": 6500.0\n}"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

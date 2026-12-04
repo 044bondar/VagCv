@@ -1,0 +1,18 @@
+databaseChangeLog:
+  - changeSet:
+      id: 008-spring-batch-schema
+      author: vagcv
+      comment: "Таблиці BATCH_* для Spring Batch (PostgreSQL). Не створюються автоматично - тільки Liquibase."
+      changes:
+        - sqlFile:
+            path: db/changelog/sql/spring-batch-postgres.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            endDelimiter: ";"
+            stripComments: true
+      rollback:
+        - sql:
+            sql: >
+              DROP TABLE IF EXISTS BATCH_STEP_EXECUTION_CONTEXT, BATCH_JOB_EXECUTION_CONTEXT, BATCH_STEP_EXECUTION,
+              BATCH_JOB_EXECUTION_PARAMS, BATCH_JOB_EXECUTION, BATCH_JOB_INSTANCE CASCADE;
+              DROP SEQUENCE IF EXISTS BATCH_STEP_EXECUTION_SEQ, BATCH_JOB_EXECUTION_SEQ, BATCH_JOB_SEQ
